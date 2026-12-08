@@ -21,9 +21,9 @@ Each invocation creates and prints a new workspace under `build/verification/`.
 It copies this working tree and archives the exact SDK commit there; it does not build from
 the SDK's current working tree. It leaves both original repositories, their
 lockfiles, existing `.venv` directories and existing `dist` directories alone.
-Successful validation copies the wheel and sdist to `build/ci/<run>/dist/` before
-removing the temporary environments and cache. `GITHUB_OUTPUT` points to this
-retained distribution directory. Reports and command logs remain under
+Successful validation copies the plugin wheel and sdist to `build/ci/<run>/dist/`
+and the pinned SDK wheel to `build/ci/<run>/dependency-wheels/`. The script
+exports both paths through `GITHUB_OUTPUT` before cleanup. Reports and command logs remain under
 `.local/verification/`; each `workspace.json` records the cleanup outcome.
 
 The latest failed workspace is retained for up to seven days; subsequent runs
@@ -58,8 +58,7 @@ The script performs these checks, stopping on any failure:
 
 The runtime smoke environment contains no Streamlit or development tools; the
 presentation tests exercise Streamlit in the test environment. Neither install
-uses `--no-deps`. Only this project's two distributions are upload artifacts;
-the SDK wheel is a local validation dependency and is never uploaded by this repo.
+uses `--no-deps`. PyPI publication uses the plugin wheel and sdist.
 Twine is pinned to 7.0.0 for its
 [Metadata 2.5 compatibility fix](https://twine.readthedocs.io/en/stable/changelog.html#twine-7-0-0-2026-07-27).
 
@@ -74,12 +73,16 @@ python3.14 scripts/check_release_tag.py refs/tags/v0.2.2
 ## GitHub Actions
 
 `ci.yml` handles pull requests, pushes to `main`, and manual runs. It calls
-`validate.yml`, which runs the same local script on `ubuntu-24.04` and `macos-15`,
-with Python 3.14.7 and uv 0.12.8. These labels appear in the
-[official runner list](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
-Successful Linux validation retains the wheel and sdist for seven days as
-`dashboard-auth-dist-<commit SHA>`. Both matrix jobs must pass for validation to
-succeed. Jobs have bounded timeouts and default to `contents: read`.
+`validate.yml`, which runs `scripts/ci.sh` on `ubuntu-24.04` with Python 3.14.7
+and uv 0.12.8. Ubuntu builds the wheels, runs the AppTest suite and saves the
+plugin distributions as `dashboard-auth-dist-<commit SHA>`. For pull requests
+and pushes to `main`, the `code-quality` job runs the pinned Ruff lint and
+format hooks. Manual package and release validation run their own lint check.
+The pinned SDK wheel is a separate CI artifact. The `macos-15` job installs
+the same plugin and SDK wheels, checks the installed login page, then installs
+the `ui` extra and exercises its native dataframe dependencies. It also runs
+the workspace cleanup tests with `lsof` and a real child process. Publication
+requires both jobs to pass. Artifacts are retained for seven days. See the [official runner list](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 All external actions use full commit pins with version comments. Checkouts do not
 persist credentials. CI concurrency cancels superseded runs; the reusable
@@ -103,7 +106,7 @@ Trusted Publisher bindings, version tags and consumer installation checks.
 ## Validation limits
 
 Local validation runs on the host executing the script. Passing it on an Apple
-Silicon Mac does not claim an executed GitHub Linux/macOS matrix, Windows or
+Silicon Mac does not claim a successful GitHub Actions run, Windows or
 physical Intel support, full Core/auth integration, browser automation, or an
 actual OIDC upload. Presentation behavior is covered by the existing Streamlit
 AppTest suite; authentication enforcement remains owned by Core/auth. Preparing
