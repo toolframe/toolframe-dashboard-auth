@@ -29,7 +29,10 @@ jobs:
     uses: ./.github/workflows/validate.yml
     secrets: inherit
   compatibility:
+    needs: validate
     uses: ./.github/workflows/compatibility.yml
+    with:
+      wheel-artifact: dashboard-auth-dist-${{ github.sha }}
 
   publish:
     needs: [validate, compatibility]

@@ -69,9 +69,12 @@ cd "$work_dir/empty-cwd"
 "$runtime_python" -I "$source_dir/scripts/wheel_smoke.py"
 
 dist_dir="$artifacts_dir/dist"
-mkdir "$dist_dir"
+mkdir "$dist_dir" "$artifacts_dir/dependency-wheels"
 cp "$work_dir"/dist/*.whl "$work_dir"/dist/*.tar.gz "$dist_dir/"
+sdk_output="$artifacts_dir/dependency-wheels/${sdk_wheels[0]##*/}"
+cp "${sdk_wheels[0]}" "$sdk_output"
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  printf 'sdk-wheel=%s\n' "$sdk_output" >> "$GITHUB_OUTPUT"
   printf 'dist-dir=%s\n' "$dist_dir" >> "$GITHUB_OUTPUT"
 fi
 printf 'All validation passed. Distributions: %s\n' "$dist_dir"
