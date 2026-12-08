@@ -52,7 +52,9 @@ uv pip install --python "$test_python" --no-sources --strict --compile-bytecode 
   -r "$work_dir/test-requirements.txt" \
   "${sdk_wheels[0]}" "${project_wheels[0]}[ui]" 'twine==7.0.0'
 uv pip check --python "$test_python"
-"$test_python" -m ruff check src tests scripts
+if [[ "${TOOLFRAME_LINT_IN_QUALITY:-0}" != 1 ]]; then
+  "$test_python" -m ruff check src tests scripts
+fi
 (
   cd "$work_dir/empty-cwd"
   "$test_python" -I -m pytest -q -p no:cacheprovider --durations=5 "$source_dir/tests"

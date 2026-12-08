@@ -21,6 +21,7 @@ expected_version = tomllib.loads((project_root / "pyproject.toml").read_text())[
 ]["version"]
 installed = distribution("toolframe-dashboard-auth")
 assert installed.version == expected_version
+assert "ui" in installed.metadata.get_all("Provides-Extra", [])
 assert distribution("toolframe-sdk").version == "0.4.1"
 for module in (toolframe_dashboard_auth, toolframe_sdk):
     installed_path = Path(module.__file__).resolve()

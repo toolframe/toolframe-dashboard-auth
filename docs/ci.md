@@ -74,13 +74,15 @@ python3.14 scripts/check_release_tag.py refs/tags/v0.2.2
 
 `ci.yml` handles pull requests, pushes to `main`, and manual runs. It calls
 `validate.yml`, which runs `scripts/ci.sh` on `ubuntu-24.04` with Python 3.14.7
-and uv 0.12.8. Ubuntu builds the wheels, checks lint, runs the AppTest suite
-and saves the plugin distributions as `dashboard-auth-dist-<commit SHA>`.
+and uv 0.12.8. Ubuntu builds the wheels, runs the AppTest suite and saves the
+plugin distributions as `dashboard-auth-dist-<commit SHA>`. For pull requests
+and pushes to `main`, the `code-quality` job runs the pinned Ruff lint and
+format hooks. Manual package and release validation run their own lint check.
 The pinned SDK wheel is a separate CI artifact. The `macos-15` job installs
-the same plugin and SDK wheels with its native runtime dependencies, checks
-the installed login page, and exercises workspace cleanup with real child
-processes. Publication requires both jobs to pass. Artifacts are retained for
-seven days. See the [official runner list](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+the same plugin and SDK wheels, checks the installed login page, then installs
+the `ui` extra and exercises its native dataframe dependencies. It also runs
+the workspace cleanup tests with `lsof` and a real child process. Publication
+requires both jobs to pass. Artifacts are retained for seven days. See the [official runner list](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 All external actions use full commit pins with version comments. Checkouts do not
 persist credentials. CI concurrency cancels superseded runs; the reusable

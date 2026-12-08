@@ -43,8 +43,12 @@ jobs:
       - name: Validate from fresh environments
         id: validate
         working-directory: toolframe-dashboard-auth
+        env:
+          TOOLFRAME_LINT_IN_QUALITY: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '1' || '0' }}
         shell: bash
-        run: bash scripts/ci.sh
+        run: |
+          command -v lsof
+          bash scripts/ci.sh
 
       - name: Retain validated distributions
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -97,5 +101,26 @@ jobs:
             validated/dependency-wheels/toolframe_sdk-*.whl validated/dist/*.whl
           uv pip check --python "$runtime/bin/python"
           "$runtime/bin/python" -I "$GITHUB_WORKSPACE/scripts/wheel_smoke.py"
+      - name: Check the UI extra and its native dataframe dependencies
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          runtime="$RUNNER_TEMP/runtime"
+          shopt -s nullglob
+          wheels=(validated/dist/toolframe_dashboard_auth-*.whl)
+          test "${#wheels[@]}" = 1
+          uv pip install --python "$runtime/bin/python" --no-sources --strict "${wheels[0]}[ui]"
+          uv pip check --python "$runtime/bin/python"
+          "$runtime/bin/python" -I - <<'PYTHON'
+          import pandas
+          import pyarrow
+          import streamlit
+
+          assert callable(streamlit.dataframe)
+          assert pyarrow.Table.from_pandas(pandas.DataFrame({"value": [1]})).num_rows == 1
+          PYTHON
       - name: Exercise native workspace cleanup and live-process detection
-        run: python -I -m unittest discover -s tests -p test_verification_workspace.py
+        shell: bash
+        run: |
+          command -v lsof
+          python -I tests/test_verification_workspace.py -v
