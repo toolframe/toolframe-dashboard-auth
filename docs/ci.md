@@ -3,28 +3,19 @@
 ## Run the CI checks locally
 
 Use Git, Bash, Python **3.14.7** and uv **0.12.8**, with network access to PyPI.
-The SDK checkout must contain commit
-`539ced4dbdf9e303ec0f0205a35d65287a480b2a` (SDK 0.4.1).
-
 ```sh
 uv python install 3.14.7
 bash scripts/ci.sh
 ```
 
-By default the script reads `../toolframe-sdk`. To use a different checkout:
-
-```sh
-TOOLFRAME_SDK_REPOSITORY=/absolute/path/to/toolframe-sdk bash scripts/ci.sh
-```
-
-Each invocation creates and prints a new workspace under `build/verification/`.
-It copies this working tree and archives the exact SDK commit there; it does not build from
-the SDK's current working tree. It leaves both original repositories, their
-lockfiles, existing `.venv` directories and existing `dist` directories alone.
-Successful validation copies the plugin wheel and sdist to `build/ci/<run>/dist/`
-and the pinned SDK wheel to `build/ci/<run>/dependency-wheels/`. The script
-exports both paths through `GITHUB_OUTPUT` before cleanup. Reports and command logs remain under
-`.local/verification/`; each `workspace.json` records the cleanup outcome.
+Each invocation creates a workspace under `build/verification/` and copies the
+working tree there. It reads the SDK range from the built candidate wheel and
+resolves the newest compatible stable, non-yanked release from PyPI.
+`build/ci/<run>/dist/` holds the wheel and sdist. The adjacent `sdk-selection/`
+contains the downloaded SDK wheel, exact constraints, and `selection.json`
+with versions, PyPI URLs and SHA-256 hashes. The script exports both directories
+through `GITHUB_OUTPUT`. Reports and command logs remain under
+`.local/verification/`.
 
 The latest failed workspace is retained for up to seven days; subsequent runs
 prune older failures after checking process command lines and open files. Active
@@ -37,13 +28,11 @@ can expire; any remaining child process still prevents removal.
 
 The script performs these checks, stopping on any failure:
 
-1. Export the existing `uv.lock` with `uv export --locked`, retaining the locked
-   development dependency versions, including Streamlit 1.61.0. Exclude the two
-   editable project entries because fresh wheels supply them instead.
-2. Build the SDK wheel and this project's sdist and wheel with `uv build
-   --no-sources`. The project wheel is built from its sdist by uv's default build
-   sequence. All build directories and the uv cache start empty.
-3. Install the new SDK and plugin wheels with the `ui` extra, locked development
+1. Export the locked development dependencies with `uv export --locked`. The
+   candidate wheel and the selected SDK wheel supply the two Toolframe packages.
+2. Build this project's sdist and its wheel from that sdist with `uv build
+   --no-sources`. Resolve and verify the PyPI SDK against the built wheel.
+3. Install the selected SDK and plugin wheels with the `ui` extra, locked development
    dependencies and Twine 7.0.0 into a new test environment, compiling dependency
    bytecode before the existing Streamlit AppTest deadlines start. Run `uv pip check`,
    `ruff check src tests scripts`, all existing presentation tests via
@@ -74,11 +63,11 @@ python3.14 scripts/check_release_tag.py refs/tags/v0.2.2
 
 `ci.yml` handles pull requests, pushes to `main`, and manual runs. It calls
 `validate.yml`, which runs `scripts/ci.sh` on `ubuntu-24.04` with Python 3.14.7
-and uv 0.12.8. Ubuntu builds the wheels, runs the AppTest suite and saves the
+and uv 0.12.8. Ubuntu builds the plugin, runs the AppTest suite and saves the
 plugin distributions as `dashboard-auth-dist-<commit SHA>`. For pull requests
 and pushes to `main`, the `code-quality` job runs the pinned Ruff lint and
 format hooks. Manual package and release validation run their own lint check.
-The pinned SDK wheel is a separate CI artifact. The `macos-15` job installs
+The PyPI selection is a separate CI artifact. The `macos-15` job installs
 the same plugin and SDK wheels, checks the installed login page, then installs
 the `ui` extra and exercises its native dataframe dependencies. It also runs
 the workspace cleanup tests with `lsof` and a real child process. Publication
@@ -89,18 +78,13 @@ persist credentials. CI concurrency cancels superseded runs; the reusable
 workflow has no concurrency group and cannot cancel its caller. There is no
 `pull_request_target` execution or automatic publishing from PRs or tag pushes.
 
-Before remote runs, push this repository and the pinned SDK commit to the chosen
-GitHub owner. The dependency repository must be named `toolframe-sdk`; its owner
-defaults to `github.repository_owner`. Set the repository Actions variable
-`TOOLFRAME_REPOSITORY_OWNER` if the SDK lives under another trusted owner. Fork
-PRs still fetch from this configured/base owner, never the PR author's owner.
-Public siblings need no additional token. For private SDK access, configure the
-read-only `TOOLFRAME_READ_TOKEN` described in [releasing](releasing.md). The
-current repository's `GITHUB_TOKEN` cannot read a different private repository.
+The latest SDK compatibility job reuses the verified package selection. The
+minimum job resolves the declared SDK floor. A standalone compatibility run
+resolves its own selection. The weekly job checks the latest release.
 
 ## Publication
 
-See [releasing](releasing.md) for dependency order, private repository access,
+See [releasing](releasing.md) for dependency order,
 Trusted Publisher bindings, version tags and consumer installation checks.
 
 ## Validation limits

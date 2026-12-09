@@ -19,16 +19,6 @@ jobs:
           path: toolframe-dashboard-auth
           persist-credentials: false
 
-      - name: Check out the pinned SDK
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # repository_owner is the base repository owner for fork PRs.
-          repository: ${{ vars.TOOLFRAME_REPOSITORY_OWNER || github.repository_owner }}/toolframe-sdk
-          token: ${{ secrets.TOOLFRAME_READ_TOKEN || github.token }}
-          ref: 539ced4dbdf9e303ec0f0205a35d65287a480b2a
-          path: toolframe-sdk
-          persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
@@ -59,11 +49,11 @@ jobs:
             ${{ steps.validate.outputs.dist-dir }}/*.tar.gz
           if-no-files-found: error
           retention-days: 7
-      - name: Share the pinned SDK wheel with the macOS validation
+      - name: Share the verified PyPI selection
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: dashboard-auth-sdk-${{ github.sha }}
-          path: ${{ steps.validate.outputs.sdk-wheel }}
+          path: ${{ steps.validate.outputs.sdk-selection }}
           if-no-files-found: error
           retention-days: 7
 
@@ -90,17 +80,23 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: dashboard-auth-sdk-${{ github.sha }}
-          path: ${{ runner.temp }}/validated/dependency-wheels
+          path: ${{ runner.temp }}/validated/sdk-selection
       - name: Install and exercise the Linux-built wheel on macOS
         working-directory: ${{ runner.temp }}
         shell: bash
         run: |
           runtime="$RUNNER_TEMP/runtime"
           uv venv --python 3.14.7 "$runtime"
+          shopt -s nullglob
+          wheels=(validated/dist/*.whl)
+          test "${#wheels[@]}" = 1
+          python -I "$GITHUB_WORKSPACE/scripts/pypi_selection.py" verify \
+            --directory validated/sdk-selection --candidate-wheel "${wheels[0]}" \
+            --wheel-constraints "$RUNNER_TEMP/selected-wheels.txt"
           uv pip install --python "$runtime/bin/python" --no-sources --strict \
-            validated/dependency-wheels/toolframe_sdk-*.whl validated/dist/*.whl
+            --constraint "$RUNNER_TEMP/selected-wheels.txt" "${wheels[0]}"
           uv pip check --python "$runtime/bin/python"
-          "$runtime/bin/python" -I "$GITHUB_WORKSPACE/scripts/wheel_smoke.py"
+          "$runtime/bin/python" -I "$GITHUB_WORKSPACE/scripts/wheel_smoke.py" validated/sdk-selection/selection.json
       - name: Check the UI extra and its native dataframe dependencies
         working-directory: ${{ runner.temp }}
         shell: bash
@@ -109,7 +105,8 @@ jobs:
           shopt -s nullglob
           wheels=(validated/dist/toolframe_dashboard_auth-*.whl)
           test "${#wheels[@]}" = 1
-          uv pip install --python "$runtime/bin/python" --no-sources --strict "${wheels[0]}[ui]"
+          uv pip install --python "$runtime/bin/python" --no-sources --strict \
+            --constraint "$RUNNER_TEMP/selected-wheels.txt" "${wheels[0]}[ui]"
           uv pip check --python "$runtime/bin/python"
           "$runtime/bin/python" -I - <<'PYTHON'
           import pandas
