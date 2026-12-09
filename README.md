@@ -18,7 +18,7 @@ Core handles admission and cookies; Toolframe Auth stores credentials and permis
 In a running [Toolframe application](https://github.com/toolframe/toolframe-core#readme) with Auth enabled:
 
 ```sh
-toolframe --home APP plugin add pypi:toolframe-dashboard-auth==0.2.2 --enable
+toolframe --home APP plugin add pypi:toolframe-dashboard-auth --enable
 ```
 
 Use Python 3.14+ and SDK 0.4.1+. The login page works with Web-only applications.
