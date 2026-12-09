@@ -43,13 +43,12 @@ selection="$artifacts_dir/sdk-selection"
   --directory "$selection" --candidate-wheel "${project_wheels[0]}" \
   --wheel-constraints "$work_dir/selected-wheels.txt"
 export UV_CONSTRAINT="$work_dir/selected-wheels.txt"
-sdk_wheels=("$selection"/wheels/toolframe_sdk-*.whl)
 test_python="$work_dir/test-venv/bin/python"
 uv venv --python "$python_path" "$work_dir/test-venv"
 # Compile pure-Python dependency bytecode during setup to reduce first-import work.
 uv pip install --python "$test_python" --no-sources --strict --compile-bytecode \
   -r "$work_dir/test-requirements.txt" \
-  "${sdk_wheels[0]}" "${project_wheels[0]}[ui]" 'twine==7.0.0'
+  "${project_wheels[0]}[ui]" 'twine==7.0.0'
 uv pip check --python "$test_python"
 if [[ "${TOOLFRAME_LINT_IN_QUALITY:-0}" != 1 ]]; then
   "$test_python" -m ruff check src tests scripts
@@ -64,7 +63,7 @@ fi
 runtime_python="$work_dir/runtime-venv/bin/python"
 uv venv --python "$python_path" "$work_dir/runtime-venv"
 uv pip install --python "$runtime_python" --no-sources --strict \
-  "${sdk_wheels[0]}" "${project_wheels[0]}"
+  "${project_wheels[0]}"
 uv pip check --python "$runtime_python"
 cd "$work_dir/empty-cwd"
 "$runtime_python" -I "$source_dir/scripts/wheel_smoke.py" "$selection/selection.json"
