@@ -13,6 +13,8 @@
 Add password and OIDC login choices, plus Streamlit pages for managing access.
 Core handles admission and cookies; Toolframe Auth stores credentials and permissions.
 
+[Toolframe Docs](https://toolframe.github.io/toolframe-docs/) · [Manage Dashboard access](https://toolframe.github.io/toolframe-docs/plugins/dashboard-auth/)
+
 ## Quick start
 
 In a running [Toolframe application](https://github.com/toolframe/toolframe-core#readme) with Auth enabled:
