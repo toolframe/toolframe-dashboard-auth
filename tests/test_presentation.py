@@ -42,6 +42,7 @@ class Context:
         self.fail_create = False
         self.fail_list = False
         self.settings_manager = False
+        self.environment_mode = None
         self.policy = {
             "mode": "public",
             "local_control": True,
@@ -72,8 +73,13 @@ class Context:
                 "policy_options": self.policy_options,
                 "entrances": {
                     "dashboard": {
-                        "mode": self.policy["mode"],
+                        "mode": self.environment_mode or self.policy["mode"],
                         "configured": self.policy["mode"],
+                        **(
+                            {"environment_mode": self.environment_mode}
+                            if self.environment_mode
+                            else {}
+                        ),
                     },
                     "mcp": {"mode": "public", "configured": "public"},
                     "actor": "local",
@@ -166,11 +172,34 @@ def test_access_entrances_and_failure_policy_can_be_reviewed_and_saved():
     ) in context.calls
 
 
+@pytest.mark.parametrize(
+    "override,saved", [("public", "protected"), ("protected", "public")]
+)
+def test_access_override_keeps_the_saved_mode_separate(override, saved):
+    context = Context()
+    context.settings_manager = True
+    context.environment_mode = override
+    context.policy["mode"] = saved
+    ui = AppTest.from_function(app, args=(context,), default_timeout=15).run()
+    assert not ui.exception
+    assert any(f"TOOLFRAME_ACCESS_MODE={override}" in item.value for item in ui.info)
+    assert any(
+        f"{override} (configured: {saved})" in item.value for item in ui.markdown
+    )
+    assert widget(ui, "selectbox", "Saved Dashboard access").value == saved
+    widget(ui, "checkbox", "Allow direct local control").set_value(False).run()
+    widget(ui, "button", "Save access policy").click().run()
+    assert not ui.exception
+    assert context.policy["mode"] == saved and not context.policy["local_control"]
+    assert any(f"TOOLFRAME_ACCESS_MODE={override}" in item.value for item in ui.info)
+
+
 def test_older_core_does_not_offer_an_unsupported_failure_policy_control():
     context = Context()
     context.settings_manager = True
     context.policy_options = {}
     ui = AppTest.from_function(app, args=(context,), default_timeout=15).run()
+    assert not any("TOOLFRAME_ACCESS_MODE" in item.value for item in ui.info)
     assert not any(
         item.label == "When Dashboard authentication is unavailable"
         for item in ui.selectbox
