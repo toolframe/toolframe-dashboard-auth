@@ -14,6 +14,11 @@ While this page is available, credential-list errors leave its policy controls
 usable by local operators. If Dashboard Auth itself is unavailable, use Core's
 local management API for recovery.
 
+When Core reports a `TOOLFRAME_ACCESS_MODE` override, **Access by entrance**
+shows its value alongside the effective and configured modes. **Saved Dashboard
+access** edits the mode in `toolframe.toml`. Restart Core without the variable
+to use that saved mode. The override leaves MCP and local control independent.
+
 ## Federated users and connected agents
 
 With compatible Core/Auth and `toolframe-oidc-auth` installed, the login page

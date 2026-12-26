@@ -135,14 +135,21 @@ def render(context):
         st.error(error.message)
         return
     entrances = settings.get("entrances")
+    environment_mode = None
     if entrances:
         with st.expander("Access by entrance", expanded=True):
             dashboard, mcp = entrances["dashboard"], entrances["mcp"]
+            environment_mode = dashboard.get("environment_mode")
             st.markdown(
                 f"**Dashboard and service calls:** {dashboard['mode']} "
                 f"(configured: {dashboard['configured']}). "
                 f"**MCP:** {mcp['mode']} (configured: {mcp['configured']})."
             )
+            if environment_mode:
+                st.info(
+                    f"`TOOLFRAME_ACCESS_MODE={environment_mode}` overrides the saved Dashboard mode. "
+                    "Restart Core without this variable to use the saved mode."
+                )
             st.caption(
                 "MCP uses its own policy and credentials. Manage it on the MCP keys page. "
                 "Dashboard passwords do not protect explicitly public HTTP methods or llms.txt."
@@ -163,7 +170,7 @@ def render(context):
     if context.can("system.settings.manage"):
         with st.expander("Application access policy"):
             mode = st.selectbox(
-                "Dashboard access",
+                "Saved Dashboard access" if environment_mode else "Dashboard access",
                 ["public", "protected"],
                 index=0 if settings["policy"]["mode"] == "public" else 1,
             )
